@@ -1,41 +1,45 @@
 """
 Query Router for intelligent query classification.
 Routes queries to either weather API or document RAG based on intent.
+Uses LLM-based classification for accurate query routing.
 """
 
-import re
 from typing import Literal, Optional, Tuple
+from pydantic import BaseModel, Field
 
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import StrOutputParser
+from langchain_core.output_parsers import PydanticOutputParser
 
 from config import settings
-from src.exceptions import RouterError
 from src.logging_config import get_logger
 
 logger = get_logger("router")
 
 
+class QueryClassification(BaseModel):
+    """Structured output for query classification."""
+    query_type: Literal["weather", "document", "unknown"] = Field(
+        description="The type of query: weather, document, or unknown"
+    )
+    location: Optional[str] = Field(
+        default=None,
+        description="Extracted location for weather queries, null otherwise"
+    )
+    confidence: float = Field(
+        ge=0.0, le=1.0,
+        description="Confidence score for the classification (0.0 to 1.0)"
+    )
+    reasoning: str = Field(
+        description="Brief explanation of why this classification was chosen"
+    )
+
+
 class QueryRouter:
     """
     Classifies user queries to determine routing to weather or document handlers.
-    Uses keyword-based classification with LLM fallback for ambiguous cases.
+    Uses LLM-based classification with structured output for reliable routing.
     """
-    
-    # Weather-related keywords
-    WEATHER_KEYWORDS = {
-        "weather", "temperature", "forecast", "rain", "sunny", "cloudy",
-        "snow", "storm", "wind", "humidity", "hot", "cold", "warm", "cool",
-        "degrees", "celsius", "fahrenheit", "climate", "precipitation"
-    }
-    
-    # Document-related keywords
-    DOCUMENT_KEYWORDS = {
-        "document", "pdf", "file", "text", "explain", "summarize", "summary",
-        "what does", "according to", "in the document", "from the file",
-        "tell me about", "describe", "definition", "meaning"
-    }
     
     def __init__(
         self,
@@ -43,7 +47,7 @@ class QueryRouter:
         api_key: Optional[str] = None
     ):
         """
-        Initialize query router with optional LLM for ambiguous cases.
+        Initialize query router with LLM-based classification.
         
         Args:
             model_name: OpenAI model name for LLM classification
@@ -52,38 +56,67 @@ class QueryRouter:
         self.model_name = model_name or settings.llm_model
         self.api_key = api_key or settings.openai_api_key
         
-        # Initialize LLM for fallback classification
+        # Initialize LLM for classification
         self.llm = ChatOpenAI(
             model=self.model_name,
-            temperature=0.0,  # Use low temperature for consistent classification
+            temperature=0.1,  # Low temperature for consistent classification
             api_key=self.api_key
         )
         
-        # Classification prompt template
+        # Initialize structured output parser
+        self.output_parser = PydanticOutputParser(pydantic_object=QueryClassification)
+        
+        # Enhanced classification prompt template
         self.classification_prompt = PromptTemplate(
             input_variables=["query"],
-            template="""Classify the following user query into one of these categories:
-- "weather": if the query is asking about weather, temperature, or climate conditions
-- "document": if the query is asking about document content, explanations, or summaries
-- "unknown": if the query doesn't clearly fit either category
+            template="""You are an intelligent query classifier for an AI assistant that can handle weather queries and document-based questions.
 
-Query: {query}
+                Your task is to classify the user's query and extract relevant information:
 
-Respond with ONLY one word: weather, document, or unknown.
+                1. **Query Types:**
+                - "weather": Questions about current weather, forecasts, temperature, climate conditions, or weather-related information
+                - "document": Questions about document content, asking for explanations, summaries, or information from uploaded files
+                - "unknown": Queries that don't clearly fit either category
 
-Classification:"""
+                2. **Location Extraction:**
+                - For weather queries, extract the location mentioned (city, country, region, etc.)
+                - If no specific location is mentioned, use "current location"
+                - For non-weather queries, set location to null
+
+                3. **Confidence Scoring:**
+                - Rate your confidence from 0.0 (completely uncertain) to 1.0 (completely certain)
+                - Consider factors like query clarity, context, and intent
+
+                4. **Reasoning:**
+                - Provide a brief explanation of your classification decision
+
+                Examples:
+                - "What's the weather in Paris?" → weather, location="Paris", high confidence
+                - "Explain the main points from the document" → document, location=null, high confidence
+                - "How are you?" → unknown, location=null, medium confidence
+
+                Query: {query}
+
+                {format_instructions}
+
+                Classification:"""
         )
         
-        self.classification_chain = self.classification_prompt | self.llm | StrOutputParser()
+        # Add format instructions to the prompt
+        self.classification_prompt = self.classification_prompt.partial(
+            format_instructions=self.output_parser.get_format_instructions()
+        )
         
-        logger.info("QueryRouter initialized")
+        self.classification_chain = self.classification_prompt | self.llm | self.output_parser
+        
+        logger.info("QueryRouter initialized with LLM-based classification")
     
     def route_query(
         self,
         query: str
     ) -> Tuple[Literal["weather", "document", "unknown"], Optional[str]]:
         """
-        Classify query and extract location if weather-related.
+        Classify query and extract location using LLM-based classification.
         
         Args:
             query: User's input query
@@ -95,145 +128,120 @@ Classification:"""
         """
         logger.info(f"Routing query: {query}")
         
-        # First try keyword-based classification
-        query_type = self._classify_by_keywords(query)
-        
-        # If unclear, use LLM classification
-        if query_type == "unknown":
-            logger.info("Keyword classification unclear, using LLM fallback")
-            query_type = self._classify_by_llm(query)
-        
-        # Extract location if weather query
-        location = None
-        if query_type == "weather":
-            location = self.extract_location(query)
-            logger.info(f"Extracted location: {location}")
-        
-        logger.info(f"Query classified as: {query_type}")
-        return query_type, location
+        try:
+            # Use LLM-based classification with structured output
+            classification = self._classify_with_llm(query)
+            
+            # Extract results
+            query_type = classification.query_type
+            location = classification.location
+            
+            # Log detailed classification results
+            logger.info(
+                f"Query classified as: {query_type} "
+                f"(confidence: {classification.confidence:.2f}, "
+                f"location: {location}, "
+                f"reasoning: {classification.reasoning})"
+            )
+            
+            # If confidence is very low, treat as unknown
+            if classification.confidence < 0.3:
+                logger.warning(f"Low confidence classification ({classification.confidence:.2f}), treating as unknown")
+                query_type = "unknown"
+                location = None
+            
+            return query_type, location
+            
+        except Exception as e:
+            logger.error(f"Error in LLM classification: {e}", exc_info=True)
+            # Fallback to unknown classification
+            logger.warning("Falling back to unknown classification due to error")
+            return "unknown", None
     
-    def _classify_by_keywords(self, query: str) -> Literal["weather", "document", "unknown"]:
+    def _classify_with_llm(self, query: str) -> QueryClassification:
         """
-        Classify query using keyword matching.
+        Classify query using LLM with structured output.
         
         Args:
             query: User's input query
             
         Returns:
-            Query type based on keyword presence
-        """
-        query_lower = query.lower()
-        
-        # Check for weather keywords
-        weather_matches = sum(1 for keyword in self.WEATHER_KEYWORDS if keyword in query_lower)
-        
-        # Check for document keywords
-        document_matches = sum(1 for keyword in self.DOCUMENT_KEYWORDS if keyword in query_lower)
-        
-        # Determine classification based on matches
-        if weather_matches > document_matches and weather_matches > 0:
-            return "weather"
-        elif document_matches > weather_matches and document_matches > 0:
-            return "document"
-        else:
-            return "unknown"
-    
-    def _classify_by_llm(self, query: str) -> Literal["weather", "document", "unknown"]:
-        """
-        Classify query using LLM when keywords are ambiguous.
-        
-        Args:
-            query: User's input query
-            
-        Returns:
-            Query type determined by LLM
+            QueryClassification object with structured results
         """
         try:
-            response = self.classification_chain.invoke({"query": query})
-            classification = response.strip().lower()
-            
-            # Validate response
-            if classification in ["weather", "document", "unknown"]:
-                return classification  # type: ignore
-            else:
-                logger.warning(f"LLM returned invalid classification: {classification}")
-                return "unknown"
+            classification = self.classification_chain.invoke({"query": query})
+            return classification
                 
         except Exception as e:
             logger.error(f"Error in LLM classification: {e}", exc_info=True)
-            return "unknown"
+            # Return a default classification on error
+            return QueryClassification(
+                query_type="unknown",
+                location=None,
+                confidence=0.0,
+                reasoning=f"Error during classification: {str(e)}"
+            )
     
-    def extract_location(self, query: str) -> str:
+    def get_classification_details(self, query: str) -> QueryClassification:
         """
-        Extract location from weather query.
+        Get detailed classification information for a query.
         
-        Uses pattern matching to identify location mentions in the query.
-        Falls back to common patterns if no explicit location found.
+        This method provides access to the full classification results
+        including confidence scores and reasoning.
         
         Args:
-            query: User's weather query
+            query: User's input query
             
         Returns:
-            Extracted location string or "current location" as fallback
+            QueryClassification object with detailed results
         """
-        # Pattern 1: "weather in [location]"
-        pattern1 = r"(?:weather|temperature|forecast|climate)\s+(?:in|at|for)\s+([A-Za-z\s,]+?)(?:\?|$|\.)"
-        match = re.search(pattern1, query, re.IGNORECASE)
-        if match:
-            location = match.group(1).strip()
-            return self._clean_location(location)
-        
-        # Pattern 2: "[location] weather" - but filter out question words first
-        # Split query into words and remove common question words
-        words = query.split()
-        filtered_words = []
-        skip_words = {"what", "what's", "whats", "how", "how's", "hows", "is", "the", "it", "a", "an"}
-        
-        for word in words:
-            clean_word = word.strip("'?!.,;:")
-            if clean_word.lower() not in skip_words:
-                filtered_words.append(word)
-        
-        filtered_query = " ".join(filtered_words)
-        
-        pattern2 = r"([A-Za-z\s,]+?)\s+(?:weather|temperature|forecast|climate)"
-        match = re.search(pattern2, filtered_query, re.IGNORECASE)
-        if match:
-            location = match.group(1).strip()
-            if location and len(location) > 1:
-                return self._clean_location(location)
-        
-        # Pattern 3: Look for capitalized words (likely place names)
-        # Remove punctuation and filter out question words
-        capitalized = []
-        for w in words:
-            clean_word = w.strip("'?!.,;:")
-            if (clean_word and len(clean_word) > 1 and clean_word[0].isupper() and 
-                clean_word.lower() not in ["what", "what's", "whats", "how", "how's", "hows", 
-                                           "is", "the", "weather", "temperature", "forecast"]):
-                capitalized.append(clean_word)
-        
-        if capitalized:
-            return " ".join(capitalized)
-        
-        # Fallback
-        logger.warning(f"Could not extract location from query: {query}")
-        return "current location"
+        return self._classify_with_llm(query)
     
-    def _clean_location(self, location: str) -> str:
+    def route_for_langgraph(self, state: dict) -> dict:
         """
-        Clean and normalize extracted location string.
+        LangGraph-compatible routing method that works with state dictionaries.
+        
+        This method is designed to be used directly as a LangGraph node
+        and follows the state machine pattern.
         
         Args:
-            location: Raw extracted location
+            state: LangGraph state dictionary containing 'query' key
             
         Returns:
-            Cleaned location string
+            Updated state dictionary with routing information
         """
-        # Remove trailing punctuation
-        location = location.rstrip(".,!?;:")
+        query = state.get("query", "")
+        if not query:
+            logger.warning("No query found in state, defaulting to unknown")
+            state["query_type"] = "unknown"
+            state["location"] = None
+            state["routing_confidence"] = 0.0
+            state["routing_reasoning"] = "No query provided"
+            return state
         
-        # Remove extra whitespace
-        location = " ".join(location.split())
-        
-        return location
+        try:
+            # Get detailed classification
+            classification = self._classify_with_llm(query)
+            
+            # Update state with routing information
+            state["query_type"] = classification.query_type
+            state["location"] = classification.location
+            state["routing_confidence"] = classification.confidence
+            state["routing_reasoning"] = classification.reasoning
+            
+            # Log routing decision
+            logger.info(
+                f"[ROUTER] Query '{query}' classified as: {classification.query_type} "
+                f"(confidence: {classification.confidence:.2f}, location: {classification.location})"
+            )
+            
+            return state
+            
+        except Exception as e:
+            logger.error(f"Error in LangGraph routing: {e}", exc_info=True)
+            # Set fallback values
+            state["query_type"] = "unknown"
+            state["location"] = None
+            state["routing_confidence"] = 0.0
+            state["routing_reasoning"] = f"Routing error: {str(e)}"
+            return state

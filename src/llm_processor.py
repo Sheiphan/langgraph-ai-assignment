@@ -53,22 +53,22 @@ class LLMProcessor:
             input_variables=["query", "weather_data"],
             template="""You are a helpful weather assistant. Based on the following weather data, provide a natural, conversational response to the user's query.
 
-Query: {query}
-Weather Data: {weather_data}
+                Query: {query}
+                Weather Data: {weather_data}
 
-Response:"""
+                Response:"""
         )
         
         self.document_prompt = PromptTemplate(
             input_variables=["query", "context"],
             template="""You are a helpful assistant that answers questions based on provided context. Use only the information in the context to answer the question. If the answer is not in the context, say so.
 
-Context:
-{context}
+                Context:
+                {context}
 
-Question: {query}
+                Question: {query}
 
-Answer:"""
+                Answer:"""
         )
         
         # Create chains with output parser

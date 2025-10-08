@@ -163,31 +163,29 @@ class Pipeline:
     
     def router_node(self, state: PipelineState) -> PipelineState:
         """
-        Router node: Classify query intent and extract location if needed.
+        Router node: Classify query intent and extract location using LLM-based routing.
         
         Args:
             state: Current pipeline state
             
         Returns:
-            Updated state with query_type and location
+            Updated state with query_type, location, and routing metadata
         """
         try:
             logger.info(f"[ROUTER] Processing query: {state['query']}")
             
-            # Classify query
-            query_type, location = self.router.route_query(state["query"])
+            # Use the LangGraph-compatible routing method
+            updated_state = self.router.route_for_langgraph(state)
             
-            # Update state
-            state["query_type"] = query_type
-            state["location"] = location
-            
-            # Log routing decision with details
+            # Log routing decision with enhanced details
             logger.info(
-                f"[ROUTER] Routing decision: query_type={query_type}, "
-                f"location={location}, query='{state['query']}'"
+                f"[ROUTER] Routing decision: query_type={updated_state['query_type']}, "
+                f"location={updated_state['location']}, "
+                f"confidence={updated_state.get('routing_confidence', 0.0):.2f}, "
+                f"query='{state['query']}'"
             )
             
-            return state
+            return updated_state
             
         except RouterError as e:
             return handle_pipeline_error(e, state, "router_node")
@@ -513,3 +511,9 @@ def run_pipeline(query: str, vector_store: QdrantVectorStore = None) -> Pipeline
     """
     pipeline = create_pipeline(vector_store=vector_store)
     return pipeline.run(query)
+
+
+if __name__ == "__main__":
+    query = "What's the docuemnt talking about."
+    result = run_pipeline(query)
+    print(result)
