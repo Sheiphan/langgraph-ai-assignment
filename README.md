@@ -23,10 +23,34 @@ The pipeline uses an intelligent routing mechanism to automatically determine qu
 ![AI Pipeline Architecture](output.png)
 
 
+## Quick Start
+
+Get up and running in 5 minutes:
+
+```bash
+# 1. Clone and navigate to the project
+git clone <repository-url>
+cd ai-pipeline-langgraph
+
+# 2. Setup development environment (installs deps, hooks, starts Qdrant)
+make dev-setup
+
+# 3. Configure environment variables
+cp .env.example .env
+# Edit .env and add your API keys
+
+# 4. Initialize with sample data
+make qdrant-init-sample
+
+# 5. Run the application
+make run
+```
+
 ## Prerequisites
 
 - Python 3.10 or higher
 - Docker (for running Qdrant locally)
+- Make (optional, but recommended for convenience)
 - API keys for:
   - OpenAI
   - OpenWeatherMap
@@ -145,7 +169,10 @@ Qdrant is used to store document embeddings for RAG functionality. You can run i
 ### Option 1: Docker (Recommended)
 
 ```bash
-# Pull and run Qdrant container
+# Using Make (easiest)
+make qdrant-start
+
+# Or manually with Docker
 docker run -d \
   --name qdrant \
   -p 6333:6333 \
@@ -198,17 +225,15 @@ You should see the Qdrant dashboard.
 ### Managing Qdrant
 
 ```bash
-# Stop Qdrant
-docker stop qdrant
+# Using Make
+make qdrant-stop         # Stop Qdrant
+make qdrant-start        # Start Qdrant
 
-# Start Qdrant
-docker start qdrant
-
-# View logs
-docker logs qdrant
-
-# Remove Qdrant container
-docker rm -f qdrant
+# Or using Docker directly
+docker stop qdrant       # Stop Qdrant
+docker start qdrant      # Start Qdrant
+docker logs qdrant       # View logs
+docker rm -f qdrant      # Remove container
 ```
 
 ## Running the Application
@@ -216,6 +241,10 @@ docker rm -f qdrant
 ### Start the Streamlit App
 
 ```bash
+# Using Make
+make run
+
+# Or directly
 streamlit run app.py
 ```
 
@@ -256,11 +285,19 @@ The project includes a sample PDF document about AI and Machine Learning that yo
 
 2. **Initialize Qdrant and load sample data**:
    ```bash
+   # Using Make
+   make qdrant-init-sample
+   
+   # Or manually
    python scripts/init_qdrant.py --load-sample
    ```
 
 3. **Start the application**:
    ```bash
+   # Using Make
+   make run
+   
+   # Or directly
    streamlit run app.py
    ```
 
@@ -304,7 +341,10 @@ Once the sample document is loaded, try these queries:
 If you prefer to set up Qdrant without loading the sample document:
 
 ```bash
-# Just create the collection
+# Using Make
+make qdrant-init
+
+# Or manually
 python scripts/init_qdrant.py
 
 # Then upload your own PDF through the Streamlit UI
@@ -387,38 +427,46 @@ langgraph-ai-assignment/
 
 This project uses `uv` as the package manager and provides multiple ways to build and test the project.
 
-### Quick Build (Recommended)
+### Using Make (Recommended)
+
+The project includes a Makefile with convenient shortcuts for common tasks:
 
 ```bash
-# Make the build script executable (if not already)
-chmod +x build.sh
+# See all available commands
+make help
 
-# Run full build process
-./build.sh
+# Setup development environment
+make install              # Install dependencies
+make pre-commit          # Install pre-commit hooks
+make dev-setup           # Complete dev setup (install + hooks + Qdrant)
 
-# Clean and build
-./build.sh --clean
+# Code quality
+make lint                # Check linting
+make lint-fix            # Fix linting issues
+make format              # Format code
+make format-check        # Check formatting
+make quality             # Run all quality checks
 
-# Run only quality checks
-./build.sh --quality-only
+# Testing
+make test                # Run tests with coverage
+make test-quick          # Run tests without coverage
 
-# Run only tests
-./build.sh --test-only
+# Build
+make build               # Full build process
+make build-clean         # Clean and build
+make clean               # Clean artifacts
+
+# Development workflow
+make dev-check           # Run quality + tests (pre-commit check)
+make run                 # Start Streamlit app
+
+# Qdrant management
+make qdrant-start        # Start Qdrant with Docker
+make qdrant-stop         # Stop Qdrant
+make qdrant-init         # Initialize collection
+make qdrant-init-sample  # Initialize with sample data
 ```
 
-### Advanced Build Options
-
-```bash
-# Skip certain steps
-./build.sh --skip-tests          # Skip running tests
-./build.sh --skip-quality        # Skip code quality checks
-./build.sh --no-coverage         # Skip coverage reporting
-
-# Python build script (more options)
-python scripts/build.py --help   # See all available options
-python scripts/build.py --clean  # Clean and build
-python scripts/build.py --quality-only  # Quality checks only
-```
 
 ### Manual Build Steps
 
@@ -450,6 +498,10 @@ uv run pytest tests/ -v --cov=src --cov-report=html
 ## Running Tests
 
 ```bash
+# Using Make (recommended)
+make test              # Run tests with coverage
+make test-quick        # Run tests without coverage
+
 # Using the build script
 ./build.sh --test-only
 
@@ -470,7 +522,17 @@ uv run pytest tests/ -v
 
 This project uses [ruff](https://docs.astral.sh/ruff/) for both linting and formatting to maintain code quality and consistency.
 
-### Running Linting
+### Quick Commands (Using Make)
+
+```bash
+make lint          # Check for linting issues
+make lint-fix      # Auto-fix linting issues
+make format        # Format code
+make format-check  # Check formatting without changes
+make quality       # Run all quality checks (lint + format-check)
+```
+
+### Manual Commands (Using uv)
 
 Check your code for linting issues:
 
@@ -483,8 +545,6 @@ Auto-fix linting issues where possible:
 ```bash
 uv run ruff check . --fix
 ```
-
-### Running Formatting
 
 Format your code according to project standards:
 
@@ -507,6 +567,10 @@ The project uses pre-commit hooks to automatically run linting and formatting ch
 After cloning the repository and installing dependencies, install the pre-commit hooks:
 
 ```bash
+# Using Make
+make pre-commit
+
+# Or using uv directly
 uv run pre-commit install
 ```
 
@@ -522,6 +586,10 @@ Once installed, the hooks will automatically:
 Test pre-commit hooks on all files:
 
 ```bash
+# Using Make
+make pre-commit-run
+
+# Or using uv directly
 uv run pre-commit run --all-files
 ```
 
