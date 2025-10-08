@@ -1,125 +1,137 @@
-# Utility Scripts
+# Database Management Scripts
 
-This directory contains utility scripts for setting up and managing the AI pipeline.
+This directory contains utility scripts for managing the Qdrant vector database.
 
-## Scripts
+## Available Scripts
 
-### create_sample_pdf.py
+### 1. `list_documents.py`
+Quick listing of all documents in the database.
 
-Creates a sample PDF document about AI and Machine Learning topics for testing the RAG functionality.
-
-**Usage:**
 ```bash
-python scripts/create_sample_pdf.py
+PYTHONPATH=. python scripts/list_documents.py
 ```
 
 **Output:**
-- Creates `data/sample_document.pdf` (approximately 7-8 KB)
-- Contains comprehensive content about AI, ML, RAG, and vector databases
+- List of all documents
+- Total chunk count
 
-**Requirements:**
-- reportlab library (installed via requirements.txt)
+**Use case:** Quick check of what's in the database
 
-### init_qdrant.py
+---
 
-Initializes the Qdrant vector database collection and optionally loads the sample document.
+### 2. `check_qdrant.py`
+Detailed database inspection with sample data.
 
-**Usage:**
 ```bash
-# Create collection only
-python scripts/init_qdrant.py
-
-# Create collection and load sample document
-python scripts/init_qdrant.py --load-sample
-
-# Use custom collection name
-python scripts/init_qdrant.py --collection-name my_documents
+PYTHONPATH=. python scripts/check_qdrant.py
 ```
 
-**Options:**
-- `--load-sample`: Process and index the sample PDF document
-- `--collection-name`: Specify custom collection name (default: "documents")
+**Output:**
+- Connection status
+- Collection information (points count, status)
+- List of documents with chunk counts per document
+- Sample data from first 3 points (ID, source, page, text preview)
 
-**What it does:**
-1. Checks connection to Qdrant server
-2. Creates a collection with proper vector configuration
-3. Optionally processes and indexes the sample PDF
-4. Reports collection statistics
+**Use case:** Debugging and detailed inspection
 
-**Requirements:**
-- Qdrant server running (see main README for Docker setup)
-- OpenAI API key configured in .env file (for embeddings)
-- Sample PDF created (if using --load-sample)
+---
 
-**Example Output:**
+### 3. `clear_all_documents.py`
+Clear all documents from the database.
+
+```bash
+# Interactive (asks for confirmation)
+PYTHONPATH=. python scripts/clear_all_documents.py
+
+# Force mode (no confirmation)
+PYTHONPATH=. python scripts/clear_all_documents.py --force
 ```
-============================================================
-Qdrant Initialization Script
-============================================================
 
-Step 1: Checking Qdrant connection...
-✓ Successfully connected to Qdrant at localhost:6333
+**Output:**
+- Shows what will be deleted
+- Requires confirmation (unless --force flag is used)
+- Clears all documents while preserving collection structure
 
-Step 2: Creating collection 'documents'...
-✓ Created collection 'documents'
-  Vector size: 1536
-  Distance metric: COSINE
+**Use case:** Clean slate for testing or removing old data
 
-Step 3: Loading sample document...
-Processing sample document: data/sample_document.pdf
-  Extracting text from PDF...
-  Generating embeddings...
-  Storing in Qdrant...
-✓ Successfully indexed sample document
-  Collection ID: documents
-  Total chunks stored: 15
+⚠️ **WARNING:** This deletes ALL documents. Use with caution!
 
-============================================================
-✓ Initialization complete!
-============================================================
+---
 
-Next steps:
-  1. Run the Streamlit app: streamlit run app.py
-  2. Try example queries (see README.md)
+### 4. `manage_qdrant.py`
+Interactive menu-driven database management.
+
+```bash
+PYTHONPATH=. python scripts/manage_qdrant.py
 ```
+
+**Features:**
+- List all documents
+- Delete specific documents (by selection)
+- Clear all documents
+- Interactive menu interface
+
+**Use case:** When you need to selectively manage documents
+
+---
+
+### 5. `init_qdrant.py`
+Initialize Qdrant collection (if needed).
+
+```bash
+PYTHONPATH=. python scripts/init_qdrant.py
+```
+
+**Use case:** Setting up the database for the first time
+
+---
+
+## Common Use Cases
+
+### Check what's in the database
+```bash
+PYTHONPATH=. python scripts/list_documents.py
+```
+
+### Remove old test files
+```bash
+PYTHONPATH=. python scripts/clear_all_documents.py
+```
+
+### Inspect database issues
+```bash
+PYTHONPATH=. python scripts/check_qdrant.py
+```
+
+### Selectively delete documents
+```bash
+PYTHONPATH=. python scripts/manage_qdrant.py
+# Then choose option 2
+```
+
+## Notes
+
+- All scripts require `PYTHONPATH=.` to run from the project root
+- Scripts use configuration from `config.py` (reads from `.env`)
+- Qdrant must be running (default: localhost:6333)
+- Collection name defaults to "documents"
 
 ## Troubleshooting
 
-### Qdrant Connection Failed
-
-If you see "Failed to connect to Qdrant", make sure Qdrant is running:
-
-```bash
-# Check if Qdrant container is running
-docker ps | grep qdrant
-
-# If not running, start it
-docker run -d --name qdrant -p 6333:6333 -p 6334:6334 qdrant/qdrant
+**Connection Error:**
 ```
-
-### OpenAI API Error
-
-If you see authentication errors when loading the sample document:
-
-1. Check your `.env` file has `OPENAI_API_KEY` set
-2. Verify the API key is valid
-3. Ensure you have credits in your OpenAI account
-
-### Sample PDF Not Found
-
-If `init_qdrant.py --load-sample` fails with "Sample PDF not found":
-
-```bash
-# Create the sample PDF first
-python scripts/create_sample_pdf.py
+Failed to connect to Qdrant at localhost:6333
 ```
+→ Make sure Qdrant is running: `docker-compose up -d`
 
-## Development
+**Module Not Found:**
+```
+ModuleNotFoundError: No module named 'src'
+```
+→ Run with `PYTHONPATH=.` prefix from project root
 
-To add new utility scripts:
-
-1. Create a new Python file in this directory
-2. Add a shebang line: `#!/usr/bin/env python3`
-3. Include a docstring explaining the script's purpose
-4. Add usage examples in this README
-5. Make the script executable: `chmod +x scripts/your_script.py`
+**Collection Doesn't Exist:**
+```
+Collection 'documents' does not exist
+```
+→ Upload a document through the Streamlit app first, or run `init_qdrant.py`

@@ -208,7 +208,7 @@ class RAGRetriever:
             total_length += len(chunk_text)
         
         # Join all parts with separator
-        context = "\n---\n\n".join(context_parts)
+        context = "\n\n" + "="*50 + "\n\n".join(context_parts)
         
         logger.info(f"[RAG_RETRIEVER] Built context from {len(context_parts)} chunks ({total_length} characters)")
         return context

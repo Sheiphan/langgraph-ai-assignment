@@ -289,3 +289,113 @@ class QdrantVectorStore:
         except Exception as e:
             logger.error(f"Failed to delete collection: {e}")
             return False
+    
+    def delete_documents_by_source(self, source_file: str) -> bool:
+        """
+        Delete all documents from a specific source file.
+        
+        Args:
+            source_file: Name of the source file to delete documents from
+            
+        Returns:
+            True if deletion was successful, False otherwise
+        """
+        try:
+            if not self.collection_exists():
+                logger.warning(f"Collection '{self.collection_name}' does not exist")
+                return False
+            
+            # Delete points matching the source file
+            self.client.delete(
+                collection_name=self.collection_name,
+                points_selector=Filter(
+                    must=[
+                        FieldCondition(
+                            key="source_file",
+                            match=MatchValue(value=source_file)
+                        )
+                    ]
+                )
+            )
+            logger.info(f"Deleted all documents from source '{source_file}'")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to delete documents from source '{source_file}': {e}")
+            return False
+    
+    def clear_all_documents(self) -> bool:
+        """
+        Clear all documents from the collection without deleting the collection itself.
+        
+        Returns:
+            True if clearing was successful, False otherwise
+        """
+        try:
+            if not self.collection_exists():
+                logger.warning(f"Collection '{self.collection_name}' does not exist")
+                return False
+            
+            # Get collection info to check if there are any points
+            info = self.client.get_collection(collection_name=self.collection_name)
+            
+            if info.points_count == 0:
+                logger.info(f"Collection '{self.collection_name}' is already empty")
+                return True
+            
+            # Delete all points by recreating the collection
+            vector_size = info.config.params.vectors.size
+            distance = info.config.params.vectors.distance
+            
+            self.client.delete_collection(collection_name=self.collection_name)
+            self.client.create_collection(
+                collection_name=self.collection_name,
+                vectors_config=VectorParams(
+                    size=vector_size,
+                    distance=distance
+                )
+            )
+            
+            logger.info(f"Cleared all documents from collection '{self.collection_name}'")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to clear documents: {e}")
+            return False
+    
+    def get_unique_sources(self) -> List[str]:
+        """
+        Get list of unique source files in the collection.
+        
+        Returns:
+            List of unique source file names
+        """
+        try:
+            if not self.collection_exists():
+                return []
+            
+            # Scroll through all points to collect unique sources
+            sources = set()
+            offset = None
+            
+            while True:
+                records, offset = self.client.scroll(
+                    collection_name=self.collection_name,
+                    limit=100,
+                    offset=offset,
+                    with_payload=True,
+                    with_vectors=False
+                )
+                
+                for record in records:
+                    if record.payload and "source_file" in record.payload:
+                        sources.add(record.payload["source_file"])
+                
+                if offset is None:
+                    break
+            
+            return sorted(list(sources))
+            
+        except Exception as e:
+            logger.error(f"Failed to get unique sources: {e}")
+            return []

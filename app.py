@@ -8,7 +8,6 @@ supporting both weather queries and document-based Q&A with PDF upload functiona
 import streamlit as st
 import tempfile
 import os
-from pathlib import Path
 
 from src.pipeline import create_pipeline
 from src.vector_store import QdrantVectorStore
@@ -41,6 +40,9 @@ def initialize_session_state():
     
     if "documents_uploaded" not in st.session_state:
         st.session_state.documents_uploaded = False
+    
+    if "current_document" not in st.session_state:
+        st.session_state.current_document = None
 
 
 def get_or_create_pipeline():
@@ -69,14 +71,132 @@ def get_or_create_pipeline():
     return st.session_state.pipeline
 
 
-def process_pdf_upload(uploaded_file):
+def delete_current_document():
+    """Delete the currently loaded document from the vector database."""
+    # Ensure vector store is initialized
+    if st.session_state.vector_store is None:
+        try:
+            st.session_state.vector_store = QdrantVectorStore(
+                host=settings.qdrant_host,
+                port=settings.qdrant_port,
+                collection_name=st.session_state.collection_name
+            )
+        except Exception as e:
+            st.error(f"Error connecting to vector store: {str(e)}")
+            return False
+    
+    if st.session_state.current_document and st.session_state.vector_store:
+        try:
+            with st.spinner(f"Deleting {st.session_state.current_document}..."):
+                success = st.session_state.vector_store.delete_documents_by_source(
+                    st.session_state.current_document
+                )
+                
+                if success:
+                    st.success(f"✅ Deleted {st.session_state.current_document}")
+                    st.session_state.current_document = None
+                    st.session_state.documents_uploaded = False
+                    return True
+                else:
+                    st.error("Failed to delete document")
+                    return False
+                    
+        except Exception as e:
+            st.error(f"Error deleting document: {str(e)}")
+            return False
+    return False
+
+
+def clear_all_documents():
+    """Clear all documents from the vector database."""
+    # Ensure vector store is initialized
+    if st.session_state.vector_store is None:
+        try:
+            st.session_state.vector_store = QdrantVectorStore(
+                host=settings.qdrant_host,
+                port=settings.qdrant_port,
+                collection_name=st.session_state.collection_name
+            )
+        except Exception as e:
+            st.error(f"Error connecting to vector store: {str(e)}")
+            return False
+    
+    if st.session_state.vector_store:
+        try:
+            with st.spinner("Clearing all documents..."):
+                # Get initial count for verification
+                initial_info = st.session_state.vector_store.get_collection_info()
+                initial_count = initial_info['points_count'] if initial_info else 0
+                
+                # Clear documents
+                success = st.session_state.vector_store.clear_all_documents()
+                
+                if success:
+                    # Verify clearing worked
+                    final_sources = st.session_state.vector_store.get_unique_sources()
+                    final_info = st.session_state.vector_store.get_collection_info()
+                    final_count = final_info['points_count'] if final_info else 0
+                    
+                    if len(final_sources) == 0 and final_count == 0:
+                        st.success(f"✅ All documents cleared from database (removed {initial_count} chunks)")
+                        st.session_state.current_document = None
+                        st.session_state.documents_uploaded = False
+                        # Force UI refresh
+                        st.rerun()
+                        return True
+                    else:
+                        st.error(f"❌ Clear operation completed but documents still exist. Found {len(final_sources)} documents with {final_count} chunks.")
+                        return False
+                else:
+                    st.error("❌ Failed to clear documents")
+                    return False
+                    
+        except Exception as e:
+            st.error(f"❌ Error clearing documents: {str(e)}")
+            import traceback
+            st.error(f"Traceback: {traceback.format_exc()}")
+            return False
+    else:
+        st.error("❌ Vector store not initialized")
+        return False
+
+
+def get_all_documents():
+    """Get list of all documents in the database."""
+    # Ensure vector store is initialized
+    if st.session_state.vector_store is None:
+        try:
+            st.session_state.vector_store = QdrantVectorStore(
+                host=settings.qdrant_host,
+                port=settings.qdrant_port,
+                collection_name=st.session_state.collection_name
+            )
+        except Exception as e:
+            st.error(f"Error connecting to vector store: {str(e)}")
+            return []
+    
+    if st.session_state.vector_store:
+        try:
+            return st.session_state.vector_store.get_unique_sources()
+        except Exception as e:
+            st.error(f"Error fetching documents: {str(e)}")
+            return []
+    return []
+
+
+def process_pdf_upload(uploaded_file, replace_existing: bool = False):
     """
     Process uploaded PDF file and store in vector database.
     
     Args:
         uploaded_file: Streamlit UploadedFile object
+        replace_existing: If True, delete existing document before uploading new one
     """
     try:
+        # If replacing and there's a current document, delete it first
+        if replace_existing and st.session_state.current_document:
+            delete_current_document()
+        
         # Save uploaded file to temporary location
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
             tmp_file.write(uploaded_file.getvalue())
@@ -126,6 +246,7 @@ def process_pdf_upload(uploaded_file):
         
         st.success(f"✅ Successfully processed {uploaded_file.name} ({len(doc_ids)} chunks)")
         st.session_state.documents_uploaded = True
+        st.session_state.current_document = uploaded_file.name
         
         return True
         
@@ -190,7 +311,14 @@ def process_query(query: str):
                     
                     if result.context_used:
                         st.write("**Context Used:**")
-                        st.text(result.context_used[:500] + "..." if len(result.context_used) > 500 else result.context_used)
+                        # Display full context with better formatting
+                        st.text_area(
+                            "Retrieved document chunks:",
+                            value=result.context_used,
+                            height=300,
+                            disabled=True,
+                            help="This shows all the document chunks that were retrieved and used to generate the response"
+                        )
                 
             except Exception as e:
                 error_msg = f"An error occurred: {str(e)}"
@@ -206,6 +334,23 @@ def render_sidebar():
     with st.sidebar:
         st.title("📄 Document Upload")
         
+        # Display current document status
+        if st.session_state.current_document:
+            st.info(f"📄 Current: {st.session_state.current_document}")
+            
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("🗑️ Delete", use_container_width=True):
+                    delete_current_document()
+                    st.rerun()
+            with col2:
+                if st.button("🔄 Replace", use_container_width=True):
+                    st.session_state.replace_mode = True
+        else:
+            st.info("ℹ️ No document loaded")
+        
+        st.divider()
+        
         # PDF upload widget
         uploaded_file = st.file_uploader(
             "Upload PDF Document",
@@ -214,16 +359,67 @@ def render_sidebar():
         )
         
         if uploaded_file is not None:
-            if st.button("Process PDF", type="primary"):
-                process_pdf_upload(uploaded_file)
+            # Check if we're in replace mode or if there's already a document
+            replace_existing = getattr(st.session_state, 'replace_mode', False)
+            
+            if st.session_state.current_document and not replace_existing:
+                st.warning("⚠️ A document is already loaded. Click 'Replace' to upload a new one.")
+            else:
+                if st.button("Process PDF", type="primary"):
+                    process_pdf_upload(uploaded_file, replace_existing=replace_existing)
+                    # Reset replace mode
+                    if hasattr(st.session_state, 'replace_mode'):
+                        del st.session_state.replace_mode
+                    st.rerun()
         
         st.divider()
         
-        # Display upload status
-        if st.session_state.documents_uploaded:
-            st.success("✅ Documents loaded")
-        else:
-            st.info("ℹ️ No documents uploaded yet")
+        # Database management section
+        st.title("🗄️ Database")
+        
+        # Show all documents in database
+        with st.expander("View All Documents", expanded=True):
+            all_docs = get_all_documents()
+            if all_docs:
+                st.write(f"**Total documents: {len(all_docs)}**")
+                for i, doc in enumerate(all_docs, 1):
+                    st.write(f"{i}. {doc}")
+                
+                # Show additional info
+                if st.session_state.vector_store:
+                    try:
+                        info = st.session_state.vector_store.get_collection_info()
+                        if info:
+                            st.write(f"**Total chunks: {info['points_count']}**")
+                    except Exception as e:
+                        st.write(f"*Could not get chunk count: {str(e)}*")
+            else:
+                st.info("No documents in database")
+        
+        # Clear all documents button
+        col1, col2 = st.columns([3, 1])
+        
+        with col1:
+            if st.button("🗑️ Clear All Documents", use_container_width=True, type="primary"):
+                if st.session_state.get('confirm_clear_all'):
+                    # Actually clear the documents
+                    success = clear_all_documents()
+                    st.session_state.confirm_clear_all = False
+                    if success:
+                        st.balloons()  # Celebration animation
+                else:
+                    st.session_state.confirm_clear_all = True
+                    st.warning("⚠️ Click again to confirm deletion of ALL documents")
+        
+        with col2:
+            if st.session_state.get('confirm_clear_all'):
+                if st.button("❌ Cancel", use_container_width=True):
+                    st.session_state.confirm_clear_all = False
+                    st.rerun()
+        
+        # Show confirmation status
+        if st.session_state.get('confirm_clear_all'):
+            st.error("⚠️ **CONFIRMATION REQUIRED**: Click 'Clear All Documents' again to permanently delete all documents!")
         
         st.divider()
         
