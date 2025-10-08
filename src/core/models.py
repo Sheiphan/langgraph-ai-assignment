@@ -5,12 +5,12 @@ This module defines the data structures used throughout the pipeline including:
 - PipelineState: TypedDict for LangGraph state management
 - DocumentChunk: Representation of document text chunks with embeddings
 - ChunkMetadata: Metadata associated with document chunks
-- WeatherData: Structured weather information from API
 - PipelineResult: Final result of pipeline execution
+
+Note: WeatherData is defined in src.services.weather.models
 """
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 from typing_extensions import TypedDict
 
@@ -81,32 +81,6 @@ class DocumentChunk:
     text: str
     embedding: List[float]
     metadata: ChunkMetadata
-
-
-@dataclass
-class WeatherData:
-    """
-    Structured weather information from OpenWeatherMap API.
-    
-    Contains the key weather metrics returned by the API, formatted
-    for easy consumption by the LLM processing layer.
-    
-    Attributes:
-        location: Name of the location (city, region, country)
-        temperature: Current temperature in Fahrenheit or Celsius
-        feels_like: "Feels like" temperature accounting for humidity/wind
-        humidity: Relative humidity percentage (0-100)
-        description: Human-readable weather condition description
-        wind_speed: Wind speed in mph or m/s
-        timestamp: Time when the weather data was retrieved
-    """
-    location: str
-    temperature: float
-    feels_like: float
-    humidity: int
-    description: str
-    wind_speed: float
-    timestamp: datetime
 
 
 @dataclass

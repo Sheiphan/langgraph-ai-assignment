@@ -13,8 +13,8 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
 from qdrant_client.http import exceptions as qdrant_exceptions
 
-from src.exceptions import VectorStoreError
-from src.logging_config import get_logger
+from src.core.exceptions import VectorStoreError
+from src.utils.logging_config import get_logger
 
 logger = get_logger("vector_store")
 

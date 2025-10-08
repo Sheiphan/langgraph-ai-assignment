@@ -16,10 +16,10 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from config import settings
-from src.models import WeatherData
-from src.exceptions import WeatherAPIError
-from src.logging_config import get_logger
+from src.config.settings import settings
+from .models import WeatherData
+from src.core.exceptions import WeatherAPIError
+from src.utils.logging_config import get_logger
 
 
 logger = get_logger("weather_service")

@@ -9,9 +9,9 @@ from typing import Any, Dict, List, Optional
 
 from openai import OpenAI
 
-from src.vector_store import QdrantVectorStore
-from src.exceptions import VectorStoreError, EmbeddingError, DocumentProcessingError
-from src.logging_config import get_logger
+from .vector_store import QdrantVectorStore
+from src.core.exceptions import VectorStoreError, EmbeddingError, DocumentProcessingError
+from src.utils.logging_config import get_logger
 
 logger = get_logger("rag_retriever")
 

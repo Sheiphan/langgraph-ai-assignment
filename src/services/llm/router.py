@@ -11,8 +11,8 @@ from langchain_openai import ChatOpenAI
 from langchain_core.prompts import PromptTemplate
 from langchain_core.output_parsers import PydanticOutputParser
 
-from config import settings
-from src.logging_config import get_logger
+from src.config.settings import settings
+from src.utils.logging_config import get_logger
 
 logger = get_logger("router")
 

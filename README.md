@@ -58,7 +58,12 @@ source .venv/bin/activate
 ### 3. Install Dependencies
 
 ```bash
-pip install -r requirements.txt
+# Using uv (recommended)
+uv venv
+uv pip install -e .
+
+# Or using pip (alternative)
+pip install -e .
 ```
 
 ### 4. Set Up Environment Variables
@@ -308,30 +313,51 @@ python scripts/init_qdrant.py
 ## Project Structure
 
 ```
-ai-pipeline-langgraph/
+langgraph-ai-assignment/
 ├── .env                          # Environment variables (not in git)
 ├── .env.example                  # Example environment file
 ├── app.py                        # Streamlit UI application
-├── config.py                     # Configuration management
-├── requirements.txt              # Python dependencies
+├── build.sh                      # Build script (shell)
+├── pyproject.toml                # Project configuration and dependencies
 ├── README.md                     # This file
 │
-├── src/                          # Source code
-│   ├── __init__.py
-│   ├── models.py                 # Data models and state schema
-│   ├── pipeline.py               # LangGraph pipeline definition
-│   ├── router.py                 # Query classification logic
-│   ├── weather_service.py        # Weather API client
-│   ├── document_processor.py     # PDF processing and chunking
-│   ├── vector_store.py           # Qdrant integration
-│   ├── rag_retriever.py          # RAG retrieval system
-│   ├── llm_processor.py          # LLM processing layer
-│   ├── exceptions.py             # Custom exceptions
-│   └── logging_config.py         # Logging configuration
+├── src/                          # Source code (organized by domain)
+│   ├── __init__.py               # Main package exports
+│   ├── core/                     # Core pipeline and orchestration
+│   │   ├── __init__.py
+│   │   ├── pipeline.py           # LangGraph pipeline definition
+│   │   ├── models.py             # Data models and state schema
+│   │   └── exceptions.py         # Custom exceptions
+│   ├── services/                 # External service integrations
+│   │   ├── __init__.py
+│   │   ├── weather/              # Weather service
+│   │   │   ├── __init__.py
+│   │   │   ├── client.py         # Weather API client
+│   │   │   └── models.py         # Weather data models
+│   │   └── llm/                  # LLM service
+│   │       ├── __init__.py
+│   │       ├── processor.py      # LLM processing layer
+│   │       └── router.py         # Query classification logic
+│   ├── rag/                      # RAG functionality
+│   │   ├── __init__.py
+│   │   ├── document_processor.py # PDF processing and chunking
+│   │   ├── vector_store.py       # Qdrant integration
+│   │   └── retriever.py          # RAG retrieval system
+│   ├── utils/                    # Utilities and shared code
+│   │   ├── __init__.py
+│   │   └── logging_config.py     # Logging configuration
+│   └── config/                   # Configuration management
+│       ├── __init__.py
+│       └── settings.py           # Pydantic settings
 │
 ├── scripts/                      # Utility scripts
+│   ├── build.py                  # Python build script
 │   ├── create_sample_pdf.py      # Generate sample PDF document
-│   └── init_qdrant.py            # Initialize Qdrant collection
+│   ├── init_qdrant.py            # Initialize Qdrant collection
+│   ├── check_qdrant.py           # Check Qdrant connection
+│   ├── clear_all_documents.py    # Clear all documents
+│   ├── list_documents.py         # List all documents
+│   └── manage_qdrant.py          # Qdrant management utilities
 │
 ├── data/                         # Data directory
 │   ├── sample_document.txt       # Sample document text
@@ -351,23 +377,93 @@ ai-pipeline-langgraph/
 │       └── sample.pdf
 │
 └── docs/                         # Documentation
-    └── langsmith_integration.md
+    ├── DEMO_GUIDE.md
+    ├── ERROR_HANDLING_SUMMARY.md
+    ├── FILE_LIFECYCLE_MANAGEMENT.md
+    └── LANGSMITH_INTEGRATION_SUMMARY.md
+```
+
+## Building the Project
+
+This project uses `uv` as the package manager and provides multiple ways to build and test the project.
+
+### Quick Build (Recommended)
+
+```bash
+# Make the build script executable (if not already)
+chmod +x build.sh
+
+# Run full build process
+./build.sh
+
+# Clean and build
+./build.sh --clean
+
+# Run only quality checks
+./build.sh --quality-only
+
+# Run only tests
+./build.sh --test-only
+```
+
+### Advanced Build Options
+
+```bash
+# Skip certain steps
+./build.sh --skip-tests          # Skip running tests
+./build.sh --skip-quality        # Skip code quality checks
+./build.sh --no-coverage         # Skip coverage reporting
+
+# Python build script (more options)
+python scripts/build.py --help   # See all available options
+python scripts/build.py --clean  # Clean and build
+python scripts/build.py --quality-only  # Quality checks only
+```
+
+### Manual Build Steps
+
+If you prefer to build manually:
+
+```bash
+# 1. Install uv (if not already installed)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# 2. Create virtual environment
+uv venv
+
+# 3. Install dependencies
+uv pip install -e .
+
+# 4. Install development dependencies
+uv pip install pytest pytest-cov black flake8 mypy isort
+
+# 5. Run quality checks
+uv run black src/ tests/ scripts/ --check
+uv run isort src/ tests/ scripts/ --check-only
+uv run flake8 src/ tests/ scripts/
+uv run mypy src/ --ignore-missing-imports
+
+# 6. Run tests
+uv run pytest tests/ -v --cov=src --cov-report=html
 ```
 
 ## Running Tests
 
 ```bash
-# Run all tests
-pytest
+# Using the build script
+./build.sh --test-only
+
+# Using uv directly
+uv run pytest tests/ -v
 
 # Run with coverage
-pytest --cov=src --cov-report=html
+uv run pytest tests/ -v --cov=src --cov-report=html
 
 # Run specific test file
-pytest tests/unit/test_weather_service.py
+uv run pytest tests/unit/test_weather_service.py -v
 
 # Run with verbose output
-pytest -v
+uv run pytest tests/ -v
 ```
 
 ## Configuration Options

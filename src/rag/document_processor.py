@@ -15,10 +15,10 @@ from typing import List, Optional
 from openai import OpenAI
 from pypdf import PdfReader
 
-from config import settings
-from src.models import ChunkMetadata, DocumentChunk
-from src.exceptions import DocumentProcessingError, EmbeddingError
-from src.logging_config import get_logger
+from src.config.settings import settings
+from src.core.models import ChunkMetadata, DocumentChunk
+from src.core.exceptions import DocumentProcessingError, EmbeddingError
+from src.utils.logging_config import get_logger
 
 logger = get_logger("document_processor")
 

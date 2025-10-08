@@ -9,10 +9,9 @@ import streamlit as st
 import tempfile
 import os
 
-from src.pipeline import create_pipeline
-from src.vector_store import QdrantVectorStore
-from src.document_processor import DocumentProcessor
-from config import settings
+from src.core import create_pipeline
+from src.rag import QdrantVectorStore, DocumentProcessor
+from src.config import settings
 
 
 # Page configuration

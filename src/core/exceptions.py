@@ -21,7 +21,7 @@ class WeatherAPIError(PipelineError):
     """Exception raised for weather API related errors."""
     
     def __init__(self, message: str, location: str = None):
-        user_message = f"Unable to fetch weather data"
+        user_message = "Unable to fetch weather data"
         if location:
             user_message += f" for '{location}'"
         user_message += ". Please check the location and try again."
