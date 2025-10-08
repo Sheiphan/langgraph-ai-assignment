@@ -6,11 +6,7 @@ and retrieval for RAG-based question answering.
 """
 
 from .document_processor import DocumentProcessor
-from .vector_store import QdrantVectorStore
 from .retriever import RAGRetriever
+from .vector_store import QdrantVectorStore
 
-__all__ = [
-    "DocumentProcessor",
-    "QdrantVectorStore", 
-    "RAGRetriever"
-]
+__all__ = ["DocumentProcessor", "QdrantVectorStore", "RAGRetriever"]

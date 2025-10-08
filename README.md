@@ -466,6 +466,87 @@ uv run pytest tests/unit/test_weather_service.py -v
 uv run pytest tests/ -v
 ```
 
+## Code Quality and Linting
+
+This project uses [ruff](https://docs.astral.sh/ruff/) for both linting and formatting to maintain code quality and consistency.
+
+### Running Linting
+
+Check your code for linting issues:
+
+```bash
+uv run ruff check .
+```
+
+Auto-fix linting issues where possible:
+
+```bash
+uv run ruff check . --fix
+```
+
+### Running Formatting
+
+Format your code according to project standards:
+
+```bash
+uv run ruff format .
+```
+
+Check if files would be reformatted without making changes:
+
+```bash
+uv run ruff format . --check
+```
+
+### Pre-commit Hooks
+
+The project uses pre-commit hooks to automatically run linting and formatting checks before each commit.
+
+#### Installing Pre-commit Hooks
+
+After cloning the repository and installing dependencies, install the pre-commit hooks:
+
+```bash
+uv run pre-commit install
+```
+
+#### How Pre-commit Works
+
+Once installed, the hooks will automatically:
+1. Run ruff linting on staged Python files
+2. Auto-format code with ruff
+3. Block commits if there are unfixable linting issues
+
+#### Running Pre-commit Manually
+
+Test pre-commit hooks on all files:
+
+```bash
+uv run pre-commit run --all-files
+```
+
+Run pre-commit on specific files:
+
+```bash
+uv run pre-commit run --files src/core/pipeline.py
+```
+
+#### Bypassing Pre-commit (Not Recommended)
+
+If you need to commit without running hooks (use sparingly):
+
+```bash
+git commit --no-verify -m "your message"
+```
+
+### Ruff Configuration
+
+Ruff is configured in `pyproject.toml` with the following settings:
+- Line length: 88 characters
+- Target Python version: 3.11
+- Enabled rule sets: pycodestyle (E), pyflakes (F), isort (I), pep8-naming (N)
+- Excluded directories: `.venv`, `__pycache__`, `.git`, `qdrant_storage`, `.pytest_cache`
+
 ## Configuration Options
 
 All configuration is managed through environment variables in the `.env` file:

@@ -3,7 +3,6 @@ Script to create a sample PDF for testing document processing.
 """
 
 from pypdf import PdfWriter
-from pypdf.generic import RectangleObject
 
 # Create a simple PDF with text content
 writer = PdfWriter()

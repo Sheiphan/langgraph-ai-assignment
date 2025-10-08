@@ -8,7 +8,4 @@ and data models.
 from .client import WeatherAPIClient
 from .models import WeatherData
 
-__all__ = [
-    "WeatherAPIClient",
-    "WeatherData"
-]
+__all__ = ["WeatherAPIClient", "WeatherData"]

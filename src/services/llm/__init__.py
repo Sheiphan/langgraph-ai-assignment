@@ -8,7 +8,4 @@ routing, and response generation.
 from .processor import LLMProcessor
 from .router import QueryRouter
 
-__all__ = [
-    "LLMProcessor",
-    "QueryRouter"
-]
+__all__ = ["LLMProcessor", "QueryRouter"]

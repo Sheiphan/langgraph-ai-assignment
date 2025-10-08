@@ -12,10 +12,10 @@ from datetime import datetime
 class WeatherData:
     """
     Structured weather information from OpenWeatherMap API.
-    
+
     Contains the key weather metrics returned by the API, formatted
     for easy consumption by the LLM processing layer.
-    
+
     Attributes:
         location: Name of the location (city, region, country)
         temperature: Current temperature in Fahrenheit or Celsius
@@ -25,6 +25,7 @@ class WeatherData:
         wind_speed: Wind speed in mph or m/s
         timestamp: Time when the weather data was retrieved
     """
+
     location: str
     temperature: float
     feels_like: float

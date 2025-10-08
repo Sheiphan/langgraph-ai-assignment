@@ -12,16 +12,17 @@ Note: WeatherData is defined in src.services.weather.models
 
 from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional
+
 from typing_extensions import TypedDict
 
 
 class PipelineState(TypedDict):
     """
     State schema for LangGraph pipeline execution.
-    
+
     This TypedDict defines the state that flows through the LangGraph state machine,
     tracking query information, routing decisions, retrieved data, and responses.
-    
+
     Attributes:
         query: The user's input query string
         query_type: Classification of query intent (weather, document, or unknown)
@@ -32,6 +33,7 @@ class PipelineState(TypedDict):
         llm_response: Final generated response from the LLM
         error: Error message if any step fails (None on success)
     """
+
     query: str
     query_type: Literal["weather", "document", "unknown"]
     location: Optional[str]
@@ -46,16 +48,17 @@ class PipelineState(TypedDict):
 class ChunkMetadata:
     """
     Metadata associated with a document chunk.
-    
+
     Tracks the source and position of a chunk within the original document
     to enable proper attribution and context reconstruction.
-    
+
     Attributes:
         source_file: Name or path of the source PDF file
         page_number: Page number where this chunk originated (1-indexed)
         chunk_index: Index of this chunk in the sequence (0-indexed)
         total_chunks: Total number of chunks in the source document
     """
+
     source_file: str
     page_number: int
     chunk_index: int
@@ -66,17 +69,18 @@ class ChunkMetadata:
 class DocumentChunk:
     """
     Representation of a document text chunk with its embedding.
-    
+
     Combines the text content, vector embedding, and metadata for a single
     chunk of a processed document. Used for storage in vector database and
     retrieval during RAG operations.
-    
+
     Attributes:
         id: Unique identifier for this chunk
         text: The actual text content of the chunk
         embedding: Vector embedding representation of the text
         metadata: Associated metadata about chunk source and position
     """
+
     id: str
     text: str
     embedding: List[float]
@@ -87,10 +91,10 @@ class DocumentChunk:
 class PipelineResult:
     """
     Final result of pipeline execution.
-    
+
     Encapsulates the complete result of processing a user query through
     the pipeline, including the response, metadata, and any errors.
-    
+
     Attributes:
         query: The original user query
         query_type: Determined type of the query (weather or document)
@@ -99,6 +103,7 @@ class PipelineResult:
         processing_time: Total time taken to process the query in seconds
         error: Error message if processing failed (None on success)
     """
+
     query: str
     query_type: str
     response: str
