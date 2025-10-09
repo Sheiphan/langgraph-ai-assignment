@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Debug script for the LangGraph pipeline.
-This script provides an interactive way to test the pipeline with different queries.
+This script provides an interactive way to test the pipeline with different queries
 """
 
 import os
