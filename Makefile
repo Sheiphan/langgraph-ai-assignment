@@ -22,7 +22,7 @@ help:
 # Installation and setup
 install:
 	uv venv
-	uv pip install -e .
+	uv sync
 	@echo "✓ Dependencies installed"
 
 # Testing
